@@ -49,7 +49,8 @@ def prices_to_returns(
     Parameters
     ----------
     X : DataFrame
-        The DataFrame of assets prices.
+        The DataFrame of assets prices. Repeated column labels within either
+        input keep their order and multiplicity after filtering.
 
     y : DataFrame, optional
         The DataFrame of target or factors prices.
@@ -105,8 +106,9 @@ def prices_to_returns(
     # Drop column if all its values are missing, before dropping rows. Otherwise, a
     # single all-missing column would drop every row.
     df = df.dropna(axis=1, how="all")
-    # X occupies the first n_assets columns of df
-    n_assets = sum(x in df.columns for x in X.columns)
+    # Count surviving columns, not original labels. A repeated label may
+    # have lost just one of its columns when all-missing prices were dropped.
+    n_assets = df.columns.isin(X.columns).sum()
 
     # Remove observations whose missing asset prices exceed the threshold.
     # X occupies the first n_assets columns, so missing values in y are excluded.
@@ -142,6 +144,7 @@ def prices_to_returns(
     if y is None:
         return all_returns
 
-    returns = all_returns[[x for x in X.columns if x in df.columns]]
-    factor_returns = all_returns[[x for x in y.columns if x in df.columns]]
-    return returns, factor_returns
+    # Selecting by a list of labels repeats every match for each occurrence.
+    # Split by position after filtering, preserving each surviving column once.
+    is_asset = all_returns.columns.isin(X.columns)
+    return all_returns.loc[:, is_asset], all_returns.loc[:, ~is_asset]

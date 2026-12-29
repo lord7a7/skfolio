@@ -256,3 +256,25 @@ def test_returns_nan_threshold_boundary(n_missing, dropped):
 
     expected = [0.0] if dropped else [-0.20, 0.25]
     np.testing.assert_allclose(X.iloc[:, -1], expected)
+
+
+def test_returns_preserves_repeated_asset_and_factor_labels():
+    prices = pd.DataFrame([[10, 20], [11, 24], [12, 18]], columns=["A", "A"])
+    factors = pd.DataFrame([[5, 10], [4, 13], [6, 14]], columns=["F", "F"])
+
+    assets, targets = prices_to_returns(prices, factors)
+
+    pd.testing.assert_frame_equal(assets, prices_to_returns(prices))
+    pd.testing.assert_frame_equal(targets, prices_to_returns(factors))
+
+
+def test_returns_excludes_factors_after_dropping_a_repeated_asset():
+    prices = pd.DataFrame(
+        [[10, np.nan], [11, np.nan], [12, np.nan]], columns=["A", "A"]
+    )
+    factors = pd.DataFrame({"F": [5, np.nan, 6]})
+
+    assets, targets = prices_to_returns(prices, factors, nan_threshold=0.4)
+
+    pd.testing.assert_frame_equal(assets, prices_to_returns(prices.iloc[:, :1]))
+    pd.testing.assert_frame_equal(targets, prices_to_returns(factors))
